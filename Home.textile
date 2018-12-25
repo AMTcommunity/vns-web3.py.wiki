@@ -1,6 +1,3 @@
-Author: Kandy.Ye 	
-Email: kandy.ye@foxmail.com
-
 Web3.py is a python library for interacting with vnscoin. Its API is derived from the Web3.js Javascript API and should be familiar to anyone who has used web3.js.
 一、Quickstart
 1. Installation
@@ -20,7 +17,7 @@ To use the web3 library you will need to initialize the Web3 class.
 """
 @version: v1.0
 @author: Kandy.Ye
-@contact: Kandy.Ye@foxmail.com
+@contact: yelongbao@126.com
 @file: main.py
 @time: 2018/12/19 18:15
 """
