@@ -1,0 +1,1581 @@
+vns-web3.py 
+Author: Kandy.Ye 	Email: kandy.ye@foxmail.com
+
+Web3.py is a python library for interacting with vnscoin. Its API is derived from the Web3.js Javascript API and should be familiar to anyone who has used web3.js.
+一、Quickstart
+1. Installation
+Download from github and excute setup command.
+wget https://github.com/AMTcommunity/vns-web3.py/archive/master.zip
+unzip master.zip
+cd master
+python setup.py install
+
+
+2. Using Web3
+To use the web3 library you will need to initialize the Web3 class.
+#!/usr/bin/env python  
+# encoding: utf-8
+
+"""
+@version: v1.0
+@author: Kandy.Ye
+@contact: Kandy.Ye@foxmail.com
+@file: main.py
+@time: 2018/12/19 18:15
+"""
+import time
+from web3 import Web3, HTTPProvider
+
+vns_rpc = "http://192.168.0.114:8585"
+
+
+def handle_event(event):
+    print(event)
+
+
+def log_loop(event_filter, poll_interval):
+    while True:
+        for event in event_filter.get_new_entries():
+            handle_event(event)
+        time.sleep(poll_interval)
+
+
+def main():
+    web3 = Web3(HTTPProvider(vns_rpc))
+    block_filter = web3.vns.filter('latest')
+    log_loop(block_filter, 2)
+
+
+if __name__ == '__main__':
+    main()
+
+
+二、Overview
+The common entrypoint for interacting with the Web3 library is the Web3 object. The web3 object provides APIs for interacting with the vnscoin blockchain, typically by connecting to a JSON-RPC server.
+
+1. Providers
+Providers are how web3 connects to the blockchain. The Web3 library comes with a the following built-in providers that should be suitable for most normal use cases.
+web3.HTTPProvider for connecting to http and https based JSON-RPC servers.
+web3.IPCProvider for connecting to ipc socket based JSON-RPC servers.
+web3.WebsocketProvider for connecting to ws and wss websocket based JSON-RPC servers.
+The HTTPProvider takes the full URI where the server can be found. For local development this would be something like http://localhost:8585.
+The IPCProvider takes the filesystem path where the IPC socket can be found. If no argument is provided it will use the default path for your operating system.
+The WebsocketProvider takes the full URI where the server can be found. For local development this would be something like ws://127.0.0.1:8546.
+>>> from web3 import Web3, HTTPProvider, IPCProvider, WebsocketProvider
+
+# Note that you should create only one RPCProvider per
+# process, as it recycles underlying TCP/IP network connections between
+# your process and vnscoin node
+>>> web3 = Web3(HTTPProvider('http://localhost:8585'))
+
+# or for an IPC based connection
+>>> web3 = Web3(IPCProvider())
+
+# or for Websocket based connection
+>>> web3 = Web3(WebsocketProvider('ws://127.0.0.1:8546'))
+
+
+2. Base API
+The Web3 class exposes the following convenience APIs.
+2.1 Type Conversions
+2.1.1 Web3.toHex(primitive=None, hexstr=None, text=None)
+Takes a variety of inputs and returns it in its hexadecimal representation. It follows the rules for converting to hex in the JSON-RPC spec.
+>>> Web3.toHex(0)
+'0x0'
+>>> Web3.toHex(1)
+'0x1'
+>>> Web3.toHex(0x0)
+'0x0'
+>>> Web3.toHex(0x000F)
+'0xf'
+>>> Web3.toHex(b'')
+'0x'
+>>> Web3.toHex(b'\x00\x0F')
+'0x000f'
+>>> Web3.toHex(False)
+'0x0'
+>>> Web3.toHex(True)
+'0x1'
+>>> Web3.toHex(hexstr='0x000F')
+'0x000f'
+>>> Web3.toHex(hexstr='000F')
+'0x000f'
+>>> Web3.toHex(text='')
+'0x'
+>>> Web3.toHex(text='cowmö')
+'0x636f776dc3b6'
+
+
+2.1.2 Web3.toText(primitive=None, hexstr=None, text=None)
+Takes a variety of inputs and returns its string equivalent. Text gets decoded as UTF-8.
+>>> Web3.toText(0x636f776dc3b6)
+'cowmö'
+>>> Web3.toText(b'cowm\xc3\xb6')
+'cowmö'
+>>> Web3.toText(hexstr='0x636f776dc3b6')
+'cowmö'
+>>> Web3.toText(hexstr='636f776dc3b6')
+'cowmö'
+>>> Web3.toText(text='cowmö')
+'cowmö'
+
+
+2.1.3 Web3.toBytes(primitive=None, hexstr=None, text=None)
+Takes a variety of inputs and returns its bytes equivalent. Text gets encoded as UTF-8.
+>>> Web3.toBytes(0)
+b'\x00'
+>>> Web3.toBytes(0x000F)
+b'\x0f'
+>>> Web3.toBytes(b'')
+b''
+>>> Web3.toBytes(b'\x00\x0F')
+b'\x00\x0f'
+>>> Web3.toBytes(False)
+b'\x00'
+>>> Web3.toBytes(True)
+b'\x01'
+>>> Web3.toBytes(hexstr='0x000F')
+b'\x00\x0f'
+>>> Web3.toBytes(hexstr='000F')
+b'\x00\x0f'
+>>> Web3.toBytes(text='')
+b''
+>>> Web3.toBytes(text='cowmö')
+b'cowm\xc3\xb6'
+
+
+2.1.4 Web3.toInt(primitive=None, hexstr=None, text=None)
+Takes a variety of inputs and returns its integer equivalent.
+>>> Web3.toInt(0)
+0
+>>> Web3.toInt(0x000F)
+15
+>>> Web3.toInt(b'\x00\x0F')
+15
+>>> Web3.toInt(False)
+0
+>>> Web3.toInt(True)
+1
+>>> Web3.toInt(hexstr='0x000F')
+15
+>>> Web3.toInt(hexstr='000F')
+15
+
+
+2.2 Currency Conversions
+2.2.1 Web3.toWei(value, currency)
+Returns the value in the denomination specified by the currency argument converted to wei.
+>>> Web3.toWei(1, 'ether')
+1000000000000000000
+
+
+2.2.2 Web3.fromWei(value, currency)
+Returns the value in wei converted to the given currency. The value is returned as a Decimal to ensure precision down to the wei.
+>>> web3.fromWei(1000000000000000000, 'ether')
+Decimal('1')
+
+
+2.3 Addresses
+2.3.1 Web3.isAddress(value)
+Returns True if the value is one of the recognized address formats.
+Allows for both 0x prefixed and non-prefixed values.
+If the address contains mixed upper and lower cased characters this function also checks if the address checksum is valid according to EIP55
+>>> web3.isAddress('0xd3CdA913deB6f67967B99D67aCDFa1712C293601')
+True
+
+
+2.3.2 Web3.isChecksumAddress(value)
+Returns True if the value is a valid EIP55 checksummed address
+>>> web3.isChecksumAddress('0xd3CdA913deB6f67967B99D67aCDFa1712C293601')
+True
+>>> web3.isChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601')
+False
+
+
+2.3.3 Web3.toChecksumAddress(value)
+Returns the given address with an EIP55 checksum.
+>>> Web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601')
+'0xd3CdA913deB6f67967B99D67aCDFa1712C293601'
+
+
+2.4 Cryptographic Hashing
+2.4.1 classmethodWeb3.sha3(primitive=None, hexstr=None, text=None)
+Returns the Keccak SHA256 of the given value. Text is encoded to UTF-8 before computing the hash, just like Solidity. Any of the following are valid and equivalent:
+>>> Web3.sha3(0x747874)
+>>> Web3.sha3(b'\x74\x78\x74')
+>>> Web3.sha3(hexstr='0x747874')
+>>> Web3.sha3(hexstr='747874')
+>>> Web3.sha3(text='txt')
+HexBytes('0xd7278090a36507640ea6b7a0034b69b0d240766fa3f98e3722be93c613b29d2e')
+
+
+2.4.2 classmethodWeb3.soliditySha3(abi_types, value)
+Returns the sha3 as it would be computed by the solidity sha3 function on the provided valueand abi_types. The abi_types value should be a list of solidity type strings which correspond to each of the provided values.
+>>> Web3.soliditySha3(['bool'], [True])
+b'_\xe7\xf9w\xe7\x1d\xba.\xa1\xa6\x8e!\x05{\xee\xbb\x9b\xe2\xac0\xc6A\n\xa3\x8dO?\xbeA\xdc\xff\xd2'
+
+>>> Web3.soliditySha3(['uint8', 'uint8', 'uint8'], [97, 98, 99])
+b'N\x03ez\xeaE\xa9O\xc7\xd4{\xa8&\xc8\xd6g\xc0\xd1\xe6\xe3:d\xa06\xecD\xf5\x8f\xa1-lE'
+
+>>> Web3.soliditySha3(['address'], [web3.toChecksumAddress("0x49eddd3769c0712032808d86597b84ac5c2f5614")])
+b'/\xf3{V\x07HL\xd4\xee\xcfm\x13)."\xbdnT\x01\xea\xff\xcc\x07\xe2yX;\xc7B\xc6\x88\x82'
+
+
+3. Modules
+The JSON-RPC functionality is split across multiple modules which loosely correspond to the namespaces of the underlying JSON-RPC methods.
+
+三、Filtering
+The web3.vns.Vns.filter() method can be used to setup filters for:
+Pending Transactions: web3.vns.filter('pending')
+New Blocks web3.vns.filter('latest')
+Event Logs
+Through the contract instance api:
+event_filter = mycontract.events.myEvent.createFilter(fromBlock='latest', argument_filters={'arg1':10})
+
+Or built manually by supplying valid filter params:
+event_filter = web3.vns.filter({"address": contract_address})
+
+Attaching to an existing filter
+from web3.auto import w3
+existing_filter = web3.vns.filter(filter_id="0x0")
+
+
+1. Filter Class
+1.1 classweb3.utils.filters.Filter(web3, filter_id)
+1.1.1 Filter.filter_id
+The filter_id for this filter as returned by the vns_newFilter RPC method when this filter was created.
+
+1.1.2 Filter.get_new_entries()
+Retrieve new entries for this filter.
+Logs will be retrieved using the web3.vns.Vns.getFilterChanges() which returns only new entries since the last poll.
+
+1.1.2 Filter.get_all_entries()
+Retrieve all entries for this filter.
+Logs will be retrieved using the web3.vns.Vns.getFilterLogs() which returns all entries that match the given filter.
+
+1.1.2 Filter.format_entry(entry)
+Hook for subclasses to modify the format of the log entries this filter returns, or passes to it’s callback functions.
+By default this returns the entry parameter umodified.
+
+1.1.2 Filter.is_valid_entry(entry)
+Hook for subclasses to add additional programatic filtering. The default implementation always returns True.
+
+2 Block and Transaction Filter Classes
+2.1 classweb3.utils.filters.BlockFilter(...)
+BlockFilter is a subclass of :class:Filter.
+You can setup a filter for new blocks using web3.vns.filter('latest') which will return a new BlockFilter object.
+>>> new_block_filter = web.vns.filter('latest')
+>>> new_block_filter.get_new_entries()
+
+
+2.2 classweb3.utils.filters.TransactionFilter(...)
+TransactionFilter is a subclass of :class:Filter.
+You can setup a filter for new blocks using web3.vns.filter('pending') which will return a new BlockFilter object.
+>>> new_transaction_filter = web.vns.filter('pending')
+>>> new_transaction_filter.get_new_entries()
+
+
+3. Event Log Filters
+You can set up a filter for event logs using the web3.py contract api:web3.contract.Contract.events.<event_name>.createFilter(), which provides some conveniances for creating event log filters. Refer to the following example:
+event_filter = myContract.events.<event_name>.createFilter(fromBlock="latest", argument_filters={'arg1':10})
+event_filter.get_new_entries()
+
+See web3.contract.Contract.events.<event_name>.createFilter() documentation for more information.
+You can set up an event log filter like the one above with web3.vns.filter by supplying a dictionary containing the standard filter parameters. Assuming that arg1 is indexed, the equivalent filter creation would look like:
+event_signature_hash = web3.sha3(text="eventName(uint32)").hex()
+event_filter = web3.vns.filter({
+    "address": myContract_address,
+    "topics": [event_signature_hash,
+               "0x000000000000000000000000000000000000000000000000000000000000000a"],
+    })
+
+The topics argument is order-dependent. For non-anonymous events, the first item in the topic list is always the keccack hash of the event signature. Subsequent topic items are the hex encoded values for indexed event arguments. In the above example, the second item is the arg1 value 10encoded to its hex string representation.
+In addition to being order-dependent, there are a few more points to recognize when specifying topic filters:
+Given a transaction log with topics [A, B], the following topic filters will yield a match:
+[] “anything”
+[A] “A in first position (and anything after)”
+[None, B] “anything in first position AND B in second position (and anything after)”
+[A, B] “A in first position AND B in second position (and anything after)”
+[[A, B], [A, B]] “(A OR B) in first position AND (A OR B) in second position (and anything after)”
+See the JSON-RPC documentation for vns_newFilter more information on the standard filter parameters.
+Creating a log filter by either of the above methods will return a LogFilter instance.
+
+3.1 classweb3.utils.filters.LogFilter(web3, filter_id, log_entry_formatter=None, data_filter_set=None)
+The LogFilter class is a subclass of Filter. See the Filter documentation for inherited methods.
+LogFilter provides the following additional methods:
+
+3.1.1 LogFilter.set_data_filters(data_filter_set)
+Provides a means to filter on the log data, in other words the ability to filter on values from un-indexed event arguments. The parameter data_filter_set should be a list or set of 32-byte hex encoded values.
+
+4. Examples: Listening For Events
+4.1 Synchronous
+from web3.auto import w3
+import time
+
+def handle_event(event):
+    print(event)
+
+def log_loop(event_filter, poll_interval):
+    while True:
+        for event in event_filter.get_new_entries():
+            handle_event(event)
+        time.sleep(poll_interval)
+
+def main():
+    block_filter = w3.vns.filter('latest')
+    log_loop(block_filter, 2)
+
+if __name__ == '__main__':
+    main()
+
+
+4.2 Asynchronous Filter Polling
+Starting with web3 version 4, the watch method was taken out of the web3 filter objects. There are many decisions to be made when designing a system regarding threading and concurrency. Rather than force a decision, web3 leaves these choices up to the user. Below are some example implementations of asynchronous filter-event handling that can serve as starting points.
+
+4.3 Single threaded concurrency with async and await
+Beginning in python 3.5, the async and await built-in keywords were added. These provide a shared api for coroutines that can be utilized by modules such as the built-in asyncio. Below is an example event loop using asyncio, that polls multiple web3 filter object, and passes new entries to a handler.
+from web3.auto import w3
+import asyncio
+
+
+def handle_event(event):
+    print(event)
+    # and whatever
+
+async def log_loop(event_filter, poll_interval):
+    while True:
+        for event in event_filter.get_new_entries():
+            handle_event(event)
+        await asyncio.sleep(poll_interval)
+
+def main():
+    block_filter = w3.vns.filter('latest')
+    tx_filter = w3.vns.filter('pending')
+    loop = asyncio.get_event_loop()
+    try:
+        loop.run_until_complete(
+            asyncio.gather(
+                log_loop(block_filter, 2),
+                log_loop(tx_filter, 2)))
+    finally:
+        loop.close()
+
+if __name__ == '__main__':
+    main()
+
+Read the asyncio documentation for more information.
+
+4.4 Running the event loop in a separate thread
+Here is an extended version of above example, where the event loop is run in a separate thread, releasing the main function for other tasks.
+from web3.auto import w3
+from threading import Thread
+import time
+import asyncio
+
+
+def handle_event(event):
+    print(event)
+    # and whatever
+
+
+async def log_loop(event_filter, poll_interval):
+    while True:
+        for event in event_filter.get_new_entries():
+            handle_event(event)
+        time.sleep(poll_interval)
+
+
+def main():
+    loop = asyncio.new_event_loop()
+    block_filter = w3.vns.filter('latest')
+    worker = Thread(target=log_loop, args=(block_filter, 5), daemon=True)
+    worker.start()
+        # .. do some other stuff
+
+if __name__ == '__main__':
+    main()
+
+
+
+四、Contracts
+It is worth taking your time to understand all about contracts. To get started, check out this example.
+1. Contract Deployment Example
+To run this example, you will need to install a few extra features:
+The sandbox node provided by vns-tester.
+The solc solidity compiler. See Installing the Solidity Compiler.
+import json
+import web3
+
+from web3 import Web3
+from solc import compile_source
+from web3.contract import ConciseContract
+
+# Solidity source code
+contract_source_code = '''
+pragma solidity ^0.4.21;
+
+contract Greeter {
+    string public greeting;
+
+    function Greeter() public {
+        greeting = 'Hello';
+    }
+
+    function setGreeting(string _greeting) public {
+        greeting = _greeting;
+    }
+
+    function greet() view public returns (string) {
+        return greeting;
+    }
+}
+'''
+
+compiled_sol = compile_source(contract_source_code) # Compiled source code
+contract_interface = compiled_sol['<stdin>:Greeter']
+
+# web3.py instance
+w3 = Web3(HTTPProvider("http://127.0.0.1:8585"))
+
+# set pre-funded account as sender
+w3.vns.defaultAccount = w3.vns.accounts[0]
+
+# Instantiate and deploy contract
+Greeter = w3.vns.contract(abi=contract_interface['abi'], bytecode=contract_interface['bin'])
+
+# Submit the transaction that deploys the contract
+tx_hash = Greeter.constructor().transact()
+
+# Wait for the transaction to be mined, and get the transaction receipt
+tx_receipt = w3.vns.waitForTransactionReceipt(tx_hash)
+
+# Create the contract instance with the newly-deployed address
+greeter = w3.vns.contract(
+    address=tx_receipt.contractAddress,
+    abi=contract_interface['abi'],
+)
+
+# Display the default greeting from the contract
+print('Default contract greeting: {}'.format(
+    greeter.functions.greet().call()
+))
+
+print('Setting the greeting to Nihao...')
+tx_hash = greeter.functions.setGreeting('Nihao').transact()
+
+# Wait for transaction to be mined...
+w3.vns.waitForTransactionReceipt(tx_hash)
+
+# Display the new greeting value
+print('Updated contract greeting: {}'.format(
+    greeter.functions.greet().call()
+))
+
+# When issuing a lot of reads, try this more concise reader:
+reader = ConciseContract(greeter)
+assert reader.greet() == "Nihao"
+
+
+2. Contract Factories
+These factories are not intended to be initialized directly. Instead, create contract objects using the w3.vns.contract() method. By default, the contract factory is Contract. See the example in ConciseContract for specifying an alternate factory.
+
+2.1 classweb3.contract.Contract(address)
+Contract provides a default interface for deploying and interacting with Ethereum smart contracts.
+The address parameter can be a hex address or an ENS name, like mycontract.vns.
+
+2.2 classweb3.contract.ConciseContract(Contract())
+This variation of Contract is designed for more succinct read access, without making write access more wordy. This comes at a cost of losing access to features like deploy() and properties like address. It is recommended to use the classic Contract for those use cases. Just to be be clear, ConciseContract only exposes contract functions and all other Contract class methods and properties are not available with the ConciseContract API. This includes but is not limited to contract.address, contract.abi, and contract.deploy().
+Create this type of contract by passing a Contract instance to ConciseContract:
+>>> concise = ConciseContract(myContract)
+
+
+This variation invokes all methods as a call, so if the classic contract had a method likecontract.functions.owner().call(), you could call it with concise.owner() instead.
+For access to send a transaction or estimate gas, you can add a keyword argument like so:
+>>> concise.withdraw(amount, transact={'from': vns.accounts[1], 'gas': 100000, ...})
+
+>>>  # which is equivalent to this transaction in the classic contract:
+
+>>> contract.functions.withdraw(amount).transact({'from': vns.accounts[1], 'gas': 100000, ...})
+
+
+2.3 classweb3.contract.ImplicitContract(Contract())
+This variation mirrors ConciseContract, but it invokes all methods as a transaction rather than a call, so if the classic contract had a method like contract.functions.owner.transact(), you could call it with implicit.owner() instead.
+Create this type of contract by passing a Contract instance to ImplicitContract:
+>>> concise = ImplicitContract(myContract)
+
+
+3. Properties
+Each Contract Factory exposes the following properties.
+
+3.1 Contract.address
+The hexadecimal encoded 20-byte address of the contract, or an ENS name. May be None if not provided during factory creation.
+
+3.2 Contract.abi
+The contract ABI array.
+
+3.3 Contract.bytecode
+The contract bytecode string. May be None if not provided during factory creation.
+
+3.4 Contract.bytecode_runtime
+The runtime part of the contract bytecode string. May be None if not provided during factory creation.
+
+3.5 Contract.functions
+This provides access to contract functions as attributes. For example:myContract.functions.MyMethod(). The exposed contract functions are classes of the type ContractFunction.
+
+3.6 Contract.events
+This provides access to contract events as attributes. For example: myContract.events.MyEvent(). The exposed contract events are classes of the type ContractEvent.
+
+4. Methods
+Each Contract Factory exposes the following methods.
+
+4.1 classmethodContract.constructor(*args, **kwargs).transact(transaction=None)
+Construct and deploy a contract by sending a new public transaction.
+If provided transaction should be a dictionary conforming to theweb3.vns.sendTransaction(transaction) method. This value may not contain the keys data or to.
+If the contract takes constructor parameters they should be provided as positional arguments or keyword arguments.
+If any of the arguments specified in the ABI are an address type, they will accept ENS names.
+If a gas value is not provided, then the gas value for the deployment transaction will be created using the web3.vns.estimateGas() method.
+Returns the transaction hash for the deploy transaction.
+>>> deploy_txn = token_contract.constructor(web3.eth.coinbase, 12345).transact()
+>>> txn_receipt = web3.vns.getTransactionReceipt(deploy_txn)
+>>> txn_receipt['contractAddress']
+'0x4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318'
+
+
+4.2 classmethodContract.constructor(*args, **kwargs).estimateGas(transaction=None)
+Estimate gas for constructing and deploying the contract.
+This method behaves the same as the Contract.constructor(*args, **kwargs).transact() method, with transaction details being passed into the end portion of the function call, and function arguments being passed into the first portion.
+Returns the amount of gas consumed which can be used as a gas estimate for executing this transaction publicly.
+Returns the gas needed to deploy the contract.
+>>> token_contract.constructor(web3.vns.coinbase, 12345).estimateGas()
+12563
+
+
+4.3 classmethodContract.constructor(*args, **kwargs).buildTransaction(transaction=None)
+Construct the contract deploy transaction bytecode data.
+If the contract takes constructor parameters they should be provided as positional arguments or keyword arguments.
+If any of the args specified in the ABI are an address type, they will accept ENS names.
+Returns the transaction dictionary that you can pass to sendTransaction method.
+>>> transaction = {
+'gasPrice': w3.vns.gasPrice,
+'chainId': None
+}
+>>> contract_data = token_contract.constructor(web3.vns.coinbase, 12345).buildTransaction(transaction)
+>>> web3.vns.sendTransaction(contract_data)
+
+Contract.events.<event name>.createFilter(fromBlock=block, toBlock=block, argument_filters={"arg1": "value"}, topics=[])
+Creates a new event filter, an instance of web3.utils.filters.LogFilter.
+fromBlock is a mandatory field. Defines the starting block (exclusive) filter block range. It can be either the starting block number, or ‘latest’ for the last mined block, or ‘pending’ for unmined transactions. In the case of fromBlock, ‘latest’ and ‘pending’ set the ‘latest’ or ‘pending’ block as a static value for the starting filter block. toBlock optional. Defaults to ‘latest’. Defines the ending block (inclusive) in the filter block range. Special values ‘latest’ and ‘pending’ set a dynamic range that always includes the ‘latest’ or ‘pending’ blocks for the filter’s upper block range. address optional. Defaults the the contract address. The filter matches the event logs emanating from address. argument_filters, optional. Expects a dictionary of argument names and values. When provided event logs are filtered for the event argument values. Event arguments can be both indexed or unindexed. Indexed values with be translated to their corresponding topic arguments. Unindexed arguments will be filtered using a regular expression.topics optional, accepts the standard JSON-RPC topics argument. 
+
+4.4 classmethodContract.eventFilter(event_name, filter_params=None)
+Creates a new web3.utils.filters.LogFilter instance.
+The event_name parameter should be the name of the contract event you want to filter on.
+If provided, filter_params should be a dictionary specifying additional filters for log entries. The following keys are supported.
+filter: dictionary - (optional) Dictionary keys should be argument names for the Event arguments. Dictionary values should be the value you want to filter on, or a list of values to be filtered on. Lists of values will match log entries whose argument matches any value in the list. Indexed and unindexed event arguments are accepted. The processing of indexed argument values into hex encoded topics is handled internally when using the filterparameter.
+fromBlock: integer/tag - (optional, default: “latest”) Integer block number, or “latest” for the last mined block or “pending”, “earliest” for not yet mined transactions.
+toBlock: integer/tag - (optional, default: “latest”) Integer block number, or “latest” for the last mined block or “pending”, “earliest” for not yet mined transactions.
+address: string or list of strings, each 20 Bytes - (optional) Contract address or a list of addresses from which logs should originate.
+topics: list of 32 byte strings or null - (optional) Array of topics that should be used for filtering, with the keccak hash of the event signature as the first item, and the remaining items as hex encoded argument values. Topics are order-dependent. This parameter can also be a list of topic lists in which case filtering will match any of the provided topic arrays. This argument is useful when relying on the internally generated topic lists via the filterargument is not desired. If topics is included with the filter argument, the topics list will be prepended to any topic lists inferred from the filter arguments.
+The event topic for the event specified by event_name will be added to the filter_params['topics'] list.
+If the Contract.address attribute for this contract is non-null, the contract address will be added to the filter_params.
+
+4.5 classmethodContract.deploy(transaction=None, args=None)
+Warning
+Deprecated: this method is deprecated in favor of constructor(), which provides more flexibility.
+Construct and send a transaction to deploy the contract.
+If provided transaction should be a dictionary conforming to theweb3.vns.sendTransaction(transaction) method. This value may not contain the keys data or to.
+If the contract takes constructor arguments they should be provided as a list via the argsparameter.
+If any of the args specified in the ABI are an address type, they will accept ENS names.
+If a gas value is not provided, then the gas value for the deployment transaction will be created using the web3.vns.estimateGas() method.
+Returns the transaction hash for the deploy transaction.
+
+4.6 classmethodContract.all_functions()
+Returns a list of all the functions present in a Contract where every function is an instance of ContractFunction.
+>>> contract.all_functions()
+[<Function identity(uint256,bool)>, <Function identity(int256,bool)>]
+
+
+4.7 classmethodContract.get_function_by_signature(signature)
+Searches for a distinct function with matching signature. Returns an instance ofContractFunction upon finding a match. Raises ValueError if no match is found.
+>>> contract.get_function_by_signature('identity(uint256,bool)')
+<Function identity(uint256,bool)>
+
+
+4.8 classmethodContract.find_functions_by_name(name)
+Searches for all function with matching name. Returns a list of matching functions where every function is an instance of ContractFunction. Returns an empty list when no match is found.
+>>> contract.find_functions_by_name('identity')
+[<Function identity(uint256,bool)>, <Function identity(int256,bool)>]
+
+4.9 classmethodContract.get_function_by_name(name)
+Searches for a distinct function with matching name. Returns an instance of ContractFunctionupon finding a match. Raises ValueError if no match is found or if multiple matches are found.
+>>> contract.get_function_by_name('unique_name')
+<Function unique_name(uint256)>
+
+
+4.10 classmethodContract.get_function_by_selector(selector)
+Searches for a distinct function with matching selector. The selector can be a hexadecimal string, bytes or int. Returns an instance of ContractFunction upon finding a match. Raises ValueError if no match is found.
+>>> contract.get_function_by_selector('0xac37eebb')
+<Function identity(uint256)'>
+>>> contract.get_function_by_selector(b'\xac7\xee\xbb')
+<Function identity(uint256)'>
+>>> contract.get_function_by_selector(0xac37eebb)
+<Function identity(uint256)'>
+
+
+4.12 classmethodContract.find_functions_by_args(*args)
+Searches for all function with matching args. Returns a list of matching functions where every function is an instance of ContractFunction. Returns an empty list when no match is found.
+>>> contract.find_functions_by_args(1, True)
+[<Function identity(uint256,bool)>, <Function identity(int256,bool)>]
+
+
+4.13 classmethodContract.get_function_by_args(*args)
+Searches for a distinct function with matching args. Returns an instance of ContractFunctionupon finding a match. Raises ValueError if no match is found or if multiple matches are found.
+>>> contract.get_function_by_args(1)
+<Function unique_func_with_args(uint256)>
+
+Note
+Contract methods all_functions, get_function_by_signature, find_functions_by_name,get_function_by_name, get_function_by_selector, find_functions_by_args and get_function_by_argscan only be used when abi is provided to the contract.
+Note
+Web3.py rejects the initialization of contracts that have more than one function with the same selector or signature. eg. blockHashAddendsInexpansible(uint256) and blockHashAskewLimitary(uint256) have the same selector value equal to 0x00000000. A contract containing both of these functions will be rejected.
+
+5. Invoke Ambiguous Contract Functions Example
+Below is an example of a contract that has multiple functions of the same name, and the arguments are ambiguous.
+>>> contract_source_code = '''
+pragma solidity ^0.4.21;
+contract AmbiguousDuo {
+  function identity(uint256 input, bool uselessFlag) returns (uint256) {
+    return input;
+  }
+  function identity(int256 input, bool uselessFlag) returns (int256) {
+    return input;
+  }
+}
+'''
+# fast forward all the steps of compiling and deploying the contract.
+>>> ambiguous_contract.functions.identity(1, True) # raises ValidationError
+
+>>> identity_func = ambiguous_contract.get_function_by_signature('identity(uint256,bool)')
+>>> identity_func(1, True)
+<Function identity(uint256,bool) bound to (1, True)>
+>>> identity_func(1, True).call()
+1
+
+
+6. Event Log Object
+The Event Log Object is a python dictionary with the following keys:
+args: Dictionary - The arguments coming from the event.
+event: String - The event name.
+logIndex: Number - integer of the log index position in the block.
+transactionIndex: Number - integer of the transactions index position log was created from.
+transactionHash: String, 32 Bytes - hash of the transactions this log was created from.
+address: String, 32 Bytes - address from which this log originated.
+blockHash: String, 32 Bytes - hash of the block where this log was in. null when its pending.
+blockNumber: Number - the block number where this log was in. null when its pending.
+>>> transfer_filter = my_token_contract.eventFilter('Transfer', {'filter': {'_from': '0xdc3a9db694bcdd55ebae4a89b22ac6d12b3f0c24'}})
+>>> transfer_filter.get_new_entries()
+[...]  # array of Event Log Objects that match the filter.
+
+# wait a while...
+
+>>> transfer_filter.get_new_entries()
+[...]  # new events since the last call
+
+>>> transfer_filter.get_all_entries()
+[...]  # all events that match the filter.
+
+
+7. Contract Functions
+7.1 classweb3.contract.ContractFunction
+The named functions exposed through the Contract.functions property are of the ContractFunction type. This class it not to be used directly, but instead through Contract.functions.
+For example:
+myContract = web3.vns.contract(address=contract_address, abi=contract_abi)
+twentyone = myContract.functions.multiply7(3).call()
+
+If you have the function name in a variable, you might prefer this alternative:
+func_to_call = 'multiply7'
+contract_func = myContract.functions[func_to_call]
+twentyone = contract_func(3).call()
+
+ContractFunction provides methods to interact with contract functions. Positional and keyword arguments supplied to the contract function subclass will be used to find the contract function by signature, and forwarded to the contract function when applicable.
+
+8. Methods
+8.1 ContractFunction.transact(transaction)
+Execute the specified function by sending a new public transaction.
+Refer to the following invocation:
+myContract.functions.myMethod(*args, **kwargs).transact(transaction)
+
+
+The first portion of the function call myMethod(*args, **kwargs) selects the appropriate contract function based on the name and provided argument. Arguments can be provided as positional arguments, keyword arguments, or a mix of the two.
+The end portion of this function call transact(transaction) takes a single parameter which should be a python dictionary conforming to the same format as the web3.vns.sendTransaction(transaction) method. This dictionary may not contain the keys data.
+If any of the args or kwargs specified in the ABI are an address type, they will accept ENS names.
+If a gas value is not provided, then the gas value for the method transaction will be created using the web3.vns.estimateGas() method.
+Returns the transaction hash.
+>>> token_contract.functions.transfer(web3.vns.accounts[1], 12345).transact()
+"0x4e3a3754410177e6937ef1f84bba68ea139e8d1a2258c5f85db9f1cd715a1bdd"
+
+
+8.2 ContractFunction.call(transaction, block_identifier='latest')
+Call a contract function, executing the transaction locally using the vns_call API. This will not create a new public transaction.
+Refer to the following invocation:
+myContract.functions.myMethod(*args, **kwargs).call(transaction)
+
+This method behaves the same as the ContractFunction.transact() method, with transaction details being passed into the end portion of the function call, and function arguments being passed into the first portion.
+Returns the return value of the executed function.
+>>> my_contract.functions.multiply7(3).call()
+21
+>>> token_contract.functions.myBalance().call({'from': web3.vns.coinbase})
+12345  # the token balance for `web3.vns.coinbase`
+>>> token_contract.functions.myBalance().call({'from': web3.vns.accounts[1]})
+54321  # the token balance for the account `web3.vns.accounts[1]`
+
+You can call the method at a historical block using block_identifier. Some examples:
+# You can call your contract method at a block number:
+>>> token_contract.functions.myBalance().call(block_identifier=10)
+
+# or a number of blocks back from pending,
+# in this case, the block just before the latest block:
+>>> token_contract.functions.myBalance().call(block_identifier=-2)
+
+# or a block hash:
+>>> token_contract.functions.myBalance().call(block_identifier='0x4ff4a38b278ab49f7739d3a4ed4e12714386a9fdf72192f2e8f7da7822f10b4d')
+>>> token_contract.functions.myBalance().call(block_identifier=b'O\xf4\xa3\x8b\'\x8a\xb4\x9fw9\xd3\xa4\xedN\x12qC\x86\xa9\xfd\xf7!\x92\xf2\xe8\xf7\xdax"\xf1\x0bM')
+
+# Latest is the default, so this is redundant:
+>>> token_contract.functions.myBalance().call(block_identifier='latest')
+
+# You can check the state after your pending transactions (if supported by your node):
+>>> token_contract.functions.myBalance().call(block_identifier='pending')
+
+
+8.3 ContractFunction.estimateGas(transaction)
+Call a contract function, executing the transaction locally using the vns_call API. This will not create a new public transaction.
+Refer to the following invocation:
+myContract.functions.myMethod(*args, **kwargs).estimateGas(transaction)
+
+This method behaves the same as the ContractFunction.transact() method, with transaction details being passed into the end portion of the function call, and function arguments being passed into the first portion.
+Returns the amount of gas consumed which can be used as a gas estimate for executing this transaction publicly.
+>>> my_contract.functions.multiply7(3).estimateGas()
+42650
+
+
+8.4 ContractFunction.buildTransaction(transaction)
+Builds a transaction dictionary based on the contract function call specified.
+Refer to the following invocation:
+myContract.functions.myMethod(*args, **kwargs).buildTransaction(transaction)
+
+This method behaves the same as the Contract.transact() method, with transaction details being passed into the end portion of the function call, and function arguments being passed into the first portion.
+Note
+nonce is not returned as part of the transaction dictionary unless it is specified in the first portion of the function call:
+>>> math_contract.functions.increment(5).buildTransaction({'nonce': 10})
+
+You may use getTransactionCount() to get the current nonce for an account. Therefore a shortcut for producing a transaction dictionary with nonce included looks like:
+>>> math_contract.functions.increment(5).buildTransaction({'nonce': web3.vns.getTransactionCount('0xF5...')})
+
+Returns a transaction dictionary. This transaction dictionary can then be sent usingsendTransaction().
+Additionally, the dictionary may be used for offline transaction signing using signTransaction().
+>>> math_contract.functions.increment(5).buildTransaction({'gasPrice': 21000000000})
+{
+    'to': '0x6Bc272FCFcf89C14cebFC57B8f1543F5137F97dE',
+    'data': '0x7cf5dab00000000000000000000000000000000000000000000000000000000000000005',
+    'value': 0,
+    'gas': 43242,
+    'gasPrice': 21000000000,
+    'chainId': 1
+}
+
+
+9. Fallback Function
+The Contract Factory also offers an API to interact with the fallback function, which supports four methods like normal functions:
+
+9.1 Contract.fallback.call(transaction)
+Call fallback function, executing the transaction locally using the vns_call API. This will not create a new public transaction.
+
+9.2 Contract.fallback.estimateGas(transaction)
+Call fallback function and return the gas estimation.
+Contract.fallback.transact(transaction)
+Execute fallback function by sending a new public transaction.
+Contract.fallback.buildTransaction(transaction)
+Builds a transaction dictionary based on the contract fallback function call.
+
+10. Events
+10.1 classweb3.contract.ContractEvents
+The named events exposed through the Contract.events property are of the ContractEvents type. This class it not to be used directly, but instead through Contract.events.
+For example:
+myContract = web3.vns.contract(address=contract_address, abi=contract_abi)
+tx_hash = myContract.functions.myFunction().transact()
+receipt = web3.vns.getTransactionReceipt(tx_hash)
+myContract.events.myEvent().processReceipt(receipt)
+
+ContractEvent provides methods to interact with contract events. Positional and keyword arguments supplied to the contract event subclass will be used to find the contract event by signature.
+
+10.2 ContractEvents.myEvent(*args, **kwargs).processReceipt(transaction_receipt)
+Extracts the pertinent logs from a transaction receipt.
+Returns a tuple of Event Log Objects, emitted from the event (e.g. myEvent), with decoded ouput.
+>>> tx_hash = contract.functions.myFunction(12345).transact({'to':contract_address})
+>>> tx_receipt = w3.vns.getTransactionReceipt(tx_hash)
+>>> rich_logs = contract.events.myEvent().processReceipt(tx_receipt)
+>>> rich_logs[0]['args']
+{'myArg': 12345}
+
+
+11. Utils
+11.1 classmethodContract.decode_function_input(data)
+Decodes the transaction data used to invoke a smart contract function, and returns ContractFunction and decoded parameters as dict.
+>>> transaction = w3.vns.getTransaction('0x5798fbc45e3b63832abc4984b0f3574a13545f415dd672cd8540cd71f735db56')
+>>> transaction.input
+'0x612e45a3000000000000000000000000b656b2a9c3b2416437a811e07466ca712f5a5b5a000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000093a80000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000116c6f6e656c792c20736f206c6f6e656c7900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+>>> contract.decode_function_input(transaction.input)
+(<Function newProposal(address,uint256,string,bytes,uint256,bool)>,
+ {'_recipient': '0xb656b2a9c3b2416437a811e07466ca712f5a5b5a',
+  '_amount': 0,
+  '_description': b'lonely, so lonely',
+  '_transactionData': b'',
+  '_debatingPeriod': 604800,
+  '_newCurator': True})
+
+
+
+五、Providers
+The provider is how web3 talks to the blockchain. Providers take JSON-RPC requests and return the response. This is normally done by submitting the request to an HTTP or IPC socket based server.
+If you are already happily connected to your vnscoin node, then you can skip the rest of the Providers section.
+
+1. Choosing How to Connect to Your Node
+Most nodes have a variety of ways to connect to them. If you have not decided what kind of node to use, head on over to How do I choose which node to use?
+The most common ways to connect to your node are:
+IPC (uses local filesystem: fastest and most secure)
+Websockets (works remotely, faster than HTTP)
+HTTP (more nodes support it)
+If you’re not sure how to decide, choose this way:
+If you have the option of running Web3.py on the same machine as the node, choose IPC.
+If you must connect to a node on a different computer, use Websockets.
+If your node does not support Websockets, use HTTP.
+
+
+Most nodes have a way of “turning off” connection options. We recommend turning off all connection options that you are not using. This provides a safer setup: it reduces the number of ways that malicious hackers can try to steal your ether.
+Once you have decided how to connect, you specify the details using a Provider. Providers are Web3.py classes that are configured for the kind of connection you want.
+See:
+IPCProvider
+WebsocketProvider
+HTTPProvider
+Once you have configured your provider, for example:
+from web3 import Web3
+my_provider = Web3.IPCProvider('/my/node/ipc/path')
+
+Then you are ready to initialize your Web3 instance, like so:
+w3 = Web3(my_provider)
+
+Finally, you are ready to get started with Web3.py.
+
+2. Automatic vs Manual Providers
+The Web3 object will look for the vnscoin node in a few standard locations if no providers are specified. Auto-detection happens when you initialize like so:
+from web3.auto import w3
+
+# which is equivalent to:
+
+from web3 import Web3
+w3 = Web3()
+
+
+Sometimes, web3 cannot automatically detect where your node is.
+If you are not sure which kind of connection method to use, see Choosing How to Connect to Your Node.
+If you know the connection method, but not the other information needed to connect (like the path to the IPC file), you will need to look up that information in your node’s configuration.
+If you’re not sure which node you are using, see How do I choose which node to use?
+For a deeper dive into how automated detection works, see:
+2.1 How Automated Detection Works
+Web3 attempts to connect to nodes in the following order, using the first succesful connection it can make:
+The connection specified by an environment variable, see Provider via Environment Variable
+IPCProvider, which looks for several IPC file locations
+HTTPProvider, which attempts to connect to “http://localhost:8585”
+None - if no providers are successful, you can still use Web3 APIs that do not require a connection, like:
+Type Conversions
+Currency Conversions
+Addresses
+Working with Local Private Keys
+etc.
+
+2.2 Examples Using Automated Detection
+Some nodes provide APIs beyond the standards. Sometimes the same information is provided in different ways across nodes. If you want to write code that works across multiple nodes, you may want to look up the node type you are connected to.
+For example, the following retrieves the client enode endpoint for both gvns:
+from web3.auto import w3
+
+connected = w3.isConnected()
+
+if connected and w3.version.node.startswith('Gvns'):
+    enode = w3.admin.nodeInfo['enode']
+
+else:
+    enode = None
+
+
+2.3 Provider via Environment Variable
+Alternatively, you can set the environment variable WEB3_PROVIDER_URI before starting your script, and web3 will look for that provider first.
+Valid formats for the this environment variable are:
+http://192.168.1.2:8585
+ws://127.0.0.1:8546
+
+3. Auto-initialization Provider Shortcuts
+There are a couple auto-initialization shortcuts for common providers.
+
+3.1 Infura Mainnet
+To easily connect to the Infura Mainnet remote node, first register for a free API key if you don’t have one at https://infura.io/signup .
+Then set the environment variable INFURA_API_KEY with your API key:
+$ export INFURA_API_KEY=YourApiKey
+
+>>> from web3.auto.infura import w3
+
+# confirm that the connection succeeded
+>>> w3.isConnected()
+True
+
+
+4. Built In Providers
+Web3 ships with the following providers which are appropriate for connecting to local and remote JSON-RPC servers.
+4.1 HTTPProvider
+4.1.1 classweb3.providers.rpc.HTTPProvider(endpoint_uri[, request_kwargs])
+This provider handles interactions with an HTTP or HTTPS based JSON-RPC server.
+endpoint_uri should be the full URI to the RPC endpoint such as 'https://localhost:8585'. For RPC servers behind HTTP connections running on port 80 and HTTPS connections running on port 443 the port can be omitted from the URI.
+request_kwargs this should be a dictionary of keyword arguments which will be passed onto the http/https request.
+>>> from web3 import Web3
+>>> web3 = Web3(Web3.HTTPProvider("http://127.0.0.1:8585"))
+
+Note that you should create only one HTTPProvider per python process, as the HTTPProvider recycles underlying TCP/IP network connections, for better performance.
+Under the hood, the HTTPProvider uses the python requests library for making requests. If you would like to modify how requests are made, you can use the request_kwargs to do so. A common use case for this is increasing the timeout for each request.
+>>> from web3 import Web3
+>>> web3 = Web3(Web3.HTTPProvider("http://127.0.0.1:8585", request_kwargs={'timeout': 60}))
+
+
+4.2 IPCProvider
+4.2.1 classweb3.providers.ipc.IPCProvider(ipc_path=None, testnet=False, timeout=10)
+This provider handles interaction with an IPC Socket based JSON-RPC server.
+ipc_path is the filesystem path to the IPC socket.:56
+>>> from web3 import Web3
+>>> web3 = Web3(Web3.IPCProvider("~/Library/vnscoin/gvns.ipc"))
+
+If no ipc_path is specified, it will use the first IPC file it can find from this list:
+On Linux and FreeBSD:
+~/.vnscoin/gvns.ipc
+On Mac OS:
+~/Library/vnscoin/gvns.ipc
+On Windows:
+\\\.\pipe\gvns.ipc
+\\\.\pipe\jsonrpc.ipc
+
+4.3 WebsocketProvider
+4.3.1 classweb3.providers.websocket.WebsocketProvider(endpoint_uri[, websocket_kwargs])
+This provider handles interactions with an WS or WSS based JSON-RPC server.
+endpoint_uri should be the full URI to the RPC endpoint such as 'ws://localhost:8546'.
+websocket_kwargs this should be a dictionary of keyword arguments which will be passed onto the ws/wss websocket connection.
+>>> from web3 import Web3
+>>> web3 = Web3(Web3.WebsocketProvider("ws://127.0.0.1:8546"))
+
+Under the hood, the WebsocketProvider uses the python websockets library for making requests. If you would like to modify how requests are made, you can use the websocket_kwargs to do so. A common use case for this is increasing the timeout for each request.
+>>> from web3 import Web3
+>>> web3 = Web3(Web3.WebsocketProvider("http://127.0.0.1:8546", websocket_kwargs={'timeout': 60}))
+
+
+5. Using Multiple Providers
+Web3 supports the use of multiple providers. This is useful for cases where you wish to delegate requests across different providers. To use this feature, simply instantiate your web3 instance with an iterable of provider instances.
+>>> from web3 import Web3, HTTPProvider
+>>> from . import MySpecialProvider
+>>> special_provider = MySpecialProvider()
+>>> infura_provider = HTTPProvider('https://ropsten.infura.io')
+>>> web3 = Web3([special_provider, infura_provider])
+
+When web3 has multiple providers it will iterate over them in order, trying the RPC request and returning the first response it receives. Any provider which cannot respond to a request must throw a web3.exceptions.CannotHandleRequest exception.
+If none of the configured providers are able to handle the request, then aweb3.exceptions.UnhandledRequest exception will be thrown.
+
+六、web3.vns API
+1. classweb3.vns.Vns
+The web3.vns object exposes the following properties and methods to interact with the RPC APIs under the vns_ namespace.
+Often, when a property or method returns a mapping of keys to values, it will return an AttributeDict which acts like a dict but you can access the keys as attributes and cannot modify its fields. For example, you can find the latest block number in these two ways:
+>>> block = web3.vns.getBlock('latest')
+AttributeDict({
+  'hash': '0xe8ad537a261e6fff80d551d8d087ee0f2202da9b09b64d172a5f45e818eb472a',
+  'number': 4022281,
+  # ... etc ...
+})
+
+>>> block['number']
+4022281
+>>> block.number
+4022281
+
+>>> block.number = 4022282
+Traceback # ... etc ...
+TypeError: This data is immutable -- create a copy instead of modifying
+
+
+2. Properties
+The following properties are available on the web3.vns namespace.
+
+2.1 Vns.defaultAccount
+The vnscoin address that will be used as the default from address for all transactions.
+
+2.2 Vns.defaultBlock
+The default block number that will be used for any RPC methods that accept a block identifier. Defaults to 'latest'.
+
+2.3 Vns.syncing
+Delegates to vns_syncing RPC Method
+Returns either False if the node is not syncing or a dictionary showing sync status.
+>>> web3.vns.syncing
+False
+
+
+2.4 Vns.coinbase
+Delegates to vns_coinbase RPC Method
+Returns the current Coinbase address.
+>>> web3.vns.coinbase
+'0xe58be001bc77e76547c93fc4e09e2ac89dccaa6f'
+
+
+2.5 Vns.mining
+Delegates to vns_mining RPC Method
+Returns boolean as to whether the node is currently mining.
+>>> web3.vns.mining
+False
+
+
+2.6 Vns.hashrate
+Delegates to vns_hashrate RPC Method
+Returns the current number of hashes per second the node is mining with.
+>>> web3.vns.hashrate
+0x1f7
+
+
+2.7 Vns.gasPrice
+Delegates to vns_gasPrice RPC Method
+Returns the current gas price in Wei.
+>>> web3.vns.gasPrice
+0x4a817c800
+
+
+2.8 Vns.accounts
+Delegates to vns_accounts RPC Method
+Returns the list of known accounts.
+>>> web3.vns.accounts
+['0xd3cda913deb6f67967b99d67acdfa1712c293601']
+
+
+2.9 Vns.blockNumber
+Delegates to vns_blockNumber RPC Method
+Returns the number of the most recent block
+>>> web3.vns.blockNumber
+0x11ceef
+
+
+3. Methods
+The following methods are available on the web3.vns namespace.
+3.1 Vns.getBalance(account, block_identifier=vns.defaultBlock)
+Delegates to vns_getBalance RPC Method
+Returns the balance of the given account at the block specified by block_identifier.
+account may be a hex address or an ENS name
+>>> web3.vns.getBalance(web3.toChecksumAddress('0xe58be001bc77e76547c93fc4e09e2ac89dccaa6f'))
+0x17911209172fac52b00
+
+
+3.2 Vns.getStorageAt(account, position, block_identifier=vns.defaultBlock)
+Delegates to vns_getStorageAt RPC Method
+Returns the value from a storage position for the given account at the block specified by block_identifier.
+account may be a hex address or an ENS name
+>>> web3.vns.getStorageAt('0x6c8f2a135f6ed072de4503bd7c4999a1a17f824b', 0)
+'0x00000000000000000000000000000000000000000000000000120a0b063499d4'
+
+
+3.3 Vns.getCode(account, block_identifier=vns.defaultBlock)
+Delegates to vns_getCode RPC Method
+Returns the bytecode for the given account at the block specified by block_identifier.
+account may be a hex address or an ENS name
+# For a contract address.
+>>> web3.vns.getCode(web3.toChecksumAddress('0x6c8f2a135f6ed072de4503bd7c4999a1a17f824b'))
+'0x'
+
+
+3.4 Vns.getBlock(block_identifier=vns.defaultBlock, full_transactions=False)
+Delegates to vns_getBlockByNumber or vns_getBlockByHash RPC Methods
+Returns the block specified by block_identifier. Delegates to vns_getBlockByNumber if block_identifier is an integer or one of the predefined block parameters 'latest', 'earliest', 'pending', otherwise delegates to vns_getBlockByHash.
+If full_transactions is True then the 'transactions' key will contain full transactions objects. Otherwise it will be an array of transaction hashes.
+>>> web3.vns.getBlock(web3.toHex(200000))
+AttributeDict({
+    'difficulty': '0x8e2614',
+    'extraData':  '0xd7830108008467766e7387676f312e392e33856c696e7578',
+    'gasLimit': '0x47e7c4',
+    'gasUsed': '0x0',
+    'hash': '0x107bc2512ba28c2373b25e2ca4e8177accfd79cbb7ce546df870537b8ab9fbd2',
+    'logsBloom': '0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+    'miner': '0x252ac6d0e663bdd36f32f2908506bc1392b9f2ec',
+    'mixHash': '0x000001a6a6b125148ac68c75da6c2f55ca42b601616f34ae1d421acadad052cb',
+    'nonce': '0x63ca29552c4755ed',
+    'number':  '0x30d40',
+    'parentHash': '0xaa10744b6d0746220434aaea31dee673027f19be1eb827c947921d8d784a323e',
+    'receiptRoot': '0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421',
+    'sha3Uncles': '0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347',
+    'size': '0x21a',
+    'stateRoot': '0x0040f44b813547c8d8071b3367a035c3dd0c9e060b0e9033e48b7719ad21d02d',
+    'timestamp':  '0x5b4928d9',
+    'totalDifficulty': '0xefd56d28d6',
+    'transactions': [],
+    'transactionsRoot': '0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421',
+    'uncles': [],
+})
+
+
+3.5 Vns.getBlockTransactionCount(block_identifier)
+Delegates to vns_getBlockTransactionCountByNumber or vns_getBlockTransactionCountByHash RPC Methods
+Returns the number of transactions in the block specified by block_identifier. Delegates to vns_getBlockTransactionCountByNumber if block_identifier is an integer or one of the predefined block parameters 'latest', 'earliest', 'pending', otherwise delegates to vns_getBlockTransactionCountByHash.
+>>> web3.vns.getBlockTransactionCount(web3.toHex(46147))
+0x0
+>>> web3.vns.getBlockTransactionCount('0x7644560027a7ba0161a4878f551d0369c7c61870a0e970885b43281117b37823')  # block 1167240
+0x1
+
+
+3.6 Vns.getUncleByBlock(block_identifier, uncle_index)
+Delegates to vns_getUncleByBlockHashAndIndex or vns_getUncleByBlockNumberAndIndex RPC methods
+Returns the uncle at the index specified by uncle_index from the block specified by block_identifier. Delegates to vns_getUncleByBlockNumberAndIndex if block_identifier is an integer or one of the predefined block parameters 'latest', 'earliest', 'pending', otherwise delegates to vns_getUncleByBlockHashAndIndex.
+>>> web3.vns.getUncleByBlock(56160, 0)
+AttributeDict({
+  'author': '0xbe4532e1b1db5c913cf553be76180c1777055403',
+  'difficulty': '0x17dd9ca0afe',
+  'extraData': '0x476574682f686261722f76312e302e312f6c696e75782f676f312e342e32',
+  'gasLimit': '0x2fefd8',
+  'gasUsed': '0x0',
+  'hash': '0xc78c35720d930f9ef34b4e6fb9d02ffec936f9b02a8f0fa858456e4afd4d5614',
+  'logsBloom':'0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,
+  'miner': '0xbe4532e1b1db5c913cf553be76180c1777055403',
+  'mixHash': '0x041e14603f35a82f6023802fec96ef760433292434a39787514f140950597e5e',
+  'nonce': '0x5d2b7e3f1af09995',
+  'number': '0xdb5e',
+  'parentHash': '0xcc30e8a9b15c548d5bf113c834143a8f0e1909fbfea96b2a208dc154293a78cf',
+  'receiptsRoot': '0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421',
+  'sealFields': ['0xa0041e14603f35a82f6023802fec96ef760433292434a39787514f140950597e5e', '0x885d2b7e3f1af09995'],
+  'sha3Uncles': '0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347',
+  'size': None, 'stateRoot': '0x8ce2b1bf8e25a06a8ca34c647ff5fd0fa48ac725cc07f657ae1645ab8ef68c91',
+  'timestamp': '0x55c6a972',
+  'totalDifficulty': '0xce4c4f0a0b810b',
+  'transactions': [],
+  'transactionsRoot': '0x56e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421',
+  'uncles': []
+})
+
+# You can also refer to the block by hash:
+>>> web3.vns.getUncleByBlock('0x685b2226cbf6e1f890211010aa192bf16f0a0cba9534264a033b023d7367b845', 0)
+AttributeDict({
+    ...
+})
+
+
+3.7 Vns.getTransaction(transaction_hash)
+Delegates to vns_getTransactionByHAsh RPC Method
+Returns the transaction specified by transaction_hash
+>>> web3.vns.getTransaction('0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060')
+AttributeDict({
+    'blockHash': '0x4e3a3754410177e6937ef1f84bba68ea139e8d1a2258c5f85db9f1cd715a1bdd',
+    'blockNumber': 46147,
+    'from': '0xa1e4380a3b1f749673e270229993ee55f35663b4',
+    'gas': 21000,
+    'gasPrice': 50000000000000,
+    'hash': '0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060',
+    'input': '0x',
+    'nonce': 0,
+    'to': '0x5df9b87991262f6ba471f09758cde1c0fc1de734',
+    'transactionIndex': 0,
+    'value': 31337,
+})
+
+
+3.8 Vns.getTransactionByBlock(block_identifier, transaction_index)
+Delegates to vns_getTransactionByBlockNumberAndIndex or vns_getTransactionByBlockHashAndIndexRPC Methods
+Returns the transaction at the index specified by transaction_index from the block specified by block_identifier. Delegates to vns_getTransactionByBlockNumberAndIndex if block_identifier is an integer or one of the predefined block parameters 'latest', 'earliest', 'pending', otherwise delegates to vns_getTransactionByBlockHashAndIndex.
+>>> web3.vns.web3.vns.getTransactionByBlock(str(web3.toHex(1167240)), str(web3.toHex(0)))
+AttributeDict({
+    'blockHash': '0x7644560027a7ba0161a4878f551d0369c7c61870a0e970885b43281117b37823',
+    'blockNumber': '0x11cf88',
+    'from': '0xac15e32e72b2e99b7cf29066b4d787f2020d68ee',
+    'gas': '0x15f90',
+    'gasPrice': '0x4a817c800',
+    'hash': '0xaea4ba8e8f9eb407c767f5585257ff67c1e45e52267edfdae4d12ac104a5db95',
+    'input': '0x',
+    'nonce': '0x3632c',
+    'to': '0x9431ef1eff4bfbf216300c859a446fec1b5d624f',
+    'transactionIndex': '0x0',
+    'value': '0x409fa27eecfd89800',
+    'v': '0xfe7',
+    'r': '0x22140a53d2399d554344a71424cb2f1c1dc63bf5acb1c71599c27f09df04febc', 
+    's': '0x613d7145a0e83c4a9994295ccae414c0d968d7b8afc3faeb9b2f407857b3e1e9'
+})
+
+
+3.9 Vns.waitForTransactionReceipt(transaction_hash, timeout=120)
+Waits for the transaction specified by transaction_hash to be included in a block, then returns its transaction receipt.
+Optionally, specify a timeout in seconds. If timeout elapses before the transaction is added to a block, then waitForTransactionReceipt() raises a Timeout exception.
+>>> web3.vns.waitForTransactionReceipt('0xe6f6dd04eb16522f149cddd4e37774093cbd6477d28fec52b586459edc150ed2')
+# If transaction is not yet in a block, time passes, while the thread sleeps...
+# ...
+# Then when the transaction is added to a block, its receipt is returned:
+AttributeDict({
+    'blockHash': '0x38265ad68d944231fbb705448504d4fb1833dc3f2d187c0a2b18c1a67f694dc9',
+    'blockNumber': '0x11cfd6',
+    'contractAddress': None,
+    'cumulativeGasUsed': '0x5208',
+    'from': '0xd9fc7063a5e76aff9a64733820e0719bb8bbd58b',
+    'gasUsed': '0x5208',
+    'logs': [],
+    'logsBloom': '0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 
+    'status': '0x1', 
+    'to': '0x0c8e5221d1b5e8851f4d7363efe6db54f7bc740a', 
+    'transactionHash': '0xe6f6dd04eb16522f149cddd4e37774093cbd6477d28fec52b586459edc150ed2', 
+    'transactionIndex': '0x0'
+})
+
+
+3.10 Vns.getTransactionReceipt(transaction_hash)
+Delegates to vns_getTransactionReceipt RPC Method
+Returns the transaction receipt specified by transaction_hash. If the transaction has not yet been mined returns None
+>>> web3.vns.waitForTransactionReceipt('0xe6f6dd04eb16522f149cddd4e37774093cbd6477d28fec52b586459edc150ed2')
+# If transaction is not yet in a block, time passes, while the thread sleeps...
+# ...
+# Then when the transaction is added to a block, its receipt is returned:
+AttributeDict({
+    'blockHash': '0x38265ad68d944231fbb705448504d4fb1833dc3f2d187c0a2b18c1a67f694dc9',
+    'blockNumber': '0x11cfd6',
+    'contractAddress': None,
+    'cumulativeGasUsed': '0x5208',
+    'from': '0xd9fc7063a5e76aff9a64733820e0719bb8bbd58b',
+    'gasUsed': '0x5208',
+    'logs': [],
+    'logsBloom': '0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000', 
+    'status': '0x1', 
+    'to': '0x0c8e5221d1b5e8851f4d7363efe6db54f7bc740a', 
+    'transactionHash': '0xe6f6dd04eb16522f149cddd4e37774093cbd6477d28fec52b586459edc150ed2', 
+    'transactionIndex': '0x0'
+})
+
+
+3.11 Vns.getTransactionCount(account, block_identifier=web3.vns.defaultBlock)
+Delegates to vns_getTransactionCount RPC Method
+Returns the number of transactions that have been sent from account as of the block specified by block_identifier.
+account may be a hex address or an ENS name
+>>> web3.vns.getTransactionCount(web3.toChecksumAddress('0xe58be001bc77e76547c93fc4e09e2ac89dccaa6f'))
+0x137
+
+
+3.12 Vns.sendTransaction(transaction)
+Delegates to vns_sendTransaction RPC Method
+Signs and sends the given transaction
+The transaction parameter should be a dictionary with the following fields.
+from: bytes or text, hex address or ENS name - (optional, default: web3.vns.defaultAccount) The address the transaction is send from.
+to: bytes or text, hex address or ENS name - (optional when creating new contract) The address the transaction is directed to.
+gas: integer - (optional, default: 90000) Integer of the gas provided for the transaction execution. It will return unused gas.
+gasPrice: integer - (optional, default: To-Be-Determined) Integer of the gasPrice used for each paid gas
+value: integer - (optional) Integer of the value send with this transaction
+data: bytes or text - The compiled code of a contract OR the hash of the invoked method signature and encoded parameters. For details see vnscoin Contract ABI.
+nonce: integer - (optional) Integer of a nonce. This allows to overwrite your own pending transactions that use the same nonce.
+If the transaction specifies a data value but does not specify gas then the gas value will be populated using the estimateGas() function with an additional buffer of 100000 gas up to the gasLimit of the latest block. In the event that the value returned by estimateGas() method is greater than the gasLimit a ValueError will be raised.
+>>> web3.personal.unlockAccount(web3.toChecksumAddress(web3.vns.coinbase), '123456')
+>>> web3.vns.sendTransaction({'to': web3.toChecksumAddress('0xe58be001bc77e76547c93fc4e09e2ac89dccaa6f'), 'from': web3.toChecksumAddress(web3.vns.coinbase), 'value': 100})
+0xadb034f0895db73be22442070aecaaa6ab870fe71762576da615cd06f5b69379
+
+
+3.13 Vns.sendRawTransaction(raw_transaction)
+Delegates to vns_sendRawTransaction RPC Method
+Sends a signed and serialized transaction. Returns the transaction hash.
+>>> signed_txn = w3.vns.account.signTransaction(dict(
+    nonce=w3.vns.getTransactionCount(web3.toChecksumAddress(web3.vns.coinbase)),
+    gasPrice=w3.vns.gasPrice,
+    gas=100000,
+    to= web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601'),
+    value=12345,
+    data=b'',
+  ),
+  private_key_for_senders_account,
+)
+>>> w3.vns.sendRawTransaction(signed_txn.rawTransaction)
+'0xe670ec64341771606e55d6b4ca35a1a6b75ee3d5145a99d05921026d1527331'
+
+
+3.14 Vns.replaceTransaction(transaction_hash, new_transaction)
+Delegates to vns_sendTransaction RPC Method
+Sends a transaction that replaces the transaction with transaction_hash.
+The transaction_hash must be the hash of a pending transaction.
+The new_transaction parameter should be a dictionary with transaction fields as required by sendTransaction(). It will be used to entirely replace the transaction of transaction_hash without using any of the pending transaction’s values.
+If the new_transaction specifies a nonce value, it must match the pending transaction’s nonce.
+If the new_transaction specifies a gasPrice value, it must be greater than the pending transaction’s gasPrice.
+If the new_transaction does not specify a gasPrice value, the highest of the following 2 values will be used:
+The pending transaction’s gasPrice * 1.1 - This is typically the minimum gasPrice increase a node requires before it accepts a replacement transaction.
+The gasPrice as calculated by the current gas price strategy(See Gas Price API).
+This method returns the transaction hash of the replacement transaction.
+>>> tx = web3.vns.sendTransaction({
+        'to': web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601'),
+        'from': web3.toChecksumAddress(web3.vns.coinbase),
+        'value': 1000
+    })
+'0xe670ec64341771606e55d6b4ca35a1a6b75ee3d5145a99d05921026d1527331'
+>>> web3.vns.replaceTransaction('0xe670ec64341771606e55d6b4ca35a1a6b75ee3d5145a99d05921026d1527331', {
+        'to': web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601'),
+        'from': web3.toChecksumAddress(web3.vns.coinbase),
+        'value': 2000
+    })
+
+
+3.15 Vns.modifyTransaction(transaction_hash, **transaction_params)
+Delegates to vns_sendTransaction RPC Method
+Sends a transaction that modifies the transaction with transaction_hash.
+transaction_params are keyword arguments that correspond to valid transaction parameters as required by sendTransaction(). The parameter values will override the pending transaction’s values to create the replacement transaction to send.
+The same validation and defaulting rules of replaceTransaction() apply.
+This method returns the transaction hash of the newly modified transaction.
+>>> tx = web3.vns.sendTransaction({
+        'to': web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601'),
+        'from': web3.toChecksumAddress(web3.vns.coinbase),
+        'value': 1000
+    })
+'0xe670ec64341771606e55d6b4ca35a1a6b75ee3d5145a99d05921026d1527331'
+>>> web3.vns.modifyTransaction('0xe670ec64341771606e55d6b4ca35a1a6b75ee3d5145a99d05921026d1527331', value=2000)
+
+
+3.16 Vns.sign(account, data=None, hexstr=None, text=None)
+Delegates to vns_sign RPC Method
+Caller must specify exactly one of: data, hexstr, or text.
+Signs the given data with the private key of the given account. The account must be unlocked.
+account may be a hex address or an ENS name
+>>> web3.vns.sign(
+      web3.toChecksumAddress('0xe58be001bc77e76547c93fc4e09e2ac89dccaa6f'),
+      text='some-text-tö-sign')
+'0xc2b5a7fd6000333ec23e6561a8cadd7f081fb3662f5d9631231d953cfd758dc27252a93aa45934ff07a19414068d9a728579859ca29148c3984c8bcf0bcee5c71c'
+
+
+3.17 Vns.call(transaction, block_identifier=web3.vns.defaultBlock)
+Delegates to vns_call RPC Method
+Executes the given transaction locally without creating a new transaction on the blockchain. Returns the return value of the executed contract.
+The transaction parameter is handled in the same manner as the sendTransaction() method.
+>>> myContract.functions.setVar(1).transact()
+HexBytes('0x79af0c7688afba7588c32a61565fd488c422da7b5773f95b242ea66d3d20afda')
+>>> myContract.functions.getVar().call()
+1
+# The above call equivalent to the raw call:
+>>> we3.vns.call({'value': 0, 'gas': 21736, 'gasPrice': 1, 'to': web3.toChecksumAddress('0xc305c901078781C232A2a521C2aF7980f8385ee9'), 'data': '0x477a5c98'})
+HexBytes('0x0000000000000000000000000000000000000000000000000000000000000001')
+
+In most cases it is better to make contract function call through the web3.contract.Contractinterface.
+
+3.18 Vns.estimateGas(transaction)
+Delegates to vns_estimateGas RPC Method
+Executes the given transaction locally without creating a new transaction on the blockchain. Returns amount of gas consumed by execution which can be used as a gas estimate.
+The transaction parameter is handled in the same manner as the sendTransaction() method.
+>>> web3.vns.estimateGas({'to': web3.toChecksumAddress('0xd3cda913deb6f67967b99d67acdfa1712c293601'), 'from': web3.toChecksumAddress(web3.vns.coinbase), 'value': 12345})
+0x5208
+
+
+3.19 Vns.generateGasPrice(transaction_params=None)
+Uses the selected gas price strategy to calculate a gas price. This method returns the gas price denominated in wei.
+The transaction_params argument is optional however some gas price strategies may require it to be able to produce a gas price.
+>>> Web3.vns.generateGasPrice()
+None
+
+Note
+For information about how gas price can be customized in web3 see Gas Price API.
+
+3.20 Vns.setGasPriceStrategy(gas_price_strategy)
+Set the selected gas price strategy. It must be a method of the signature(web3, transaction_params) and return a gas price denominated in wei.
+
+4. Filters
+The following methods are available on the web3.vns object for interacting with the filtering API.
+
+4.1 Vns.filter(filter_params)
+Delegates to vns_newFilter, vns_newBlockFilter, and vns_newPendingTransactionFilter RPC Methods.
+This method delegates to one of three RPC methods depending on the value of filter_params.
+If filter_params is the string 'pending' then a new filter is registered using the vns_newPendingTransactionFilter RPC method. This will create a new filter that will be called for each new unmined transaction that the node receives.
+If filter_params is the string 'latest' then a new filter is registered using the vns_newBlockFilter RPC method. This will create a new filter that will be called each time the node receives a new block.
+If filter_params is a dictionary then a new filter is registered using the vns_newFilter RPC method. This will create a new filter that will be called for all log entries that match the provided filter_params.
+This method returns a web3.utils.filters.Filter object which can then be used to either directly fetch the results of the filter or to register callbacks which will be called with each result of the filter.
+When creating a new log filter, the filter_params should be a dictionary with the following keys.
+fromBlock: integer/tag - (optional, default: “latest”) Integer block number, or “latest” for the last mined block or “pending”, “earliest” for not yet mined transactions.
+toBlock: integer/tag - (optional, default: “latest”) Integer block number, or “latest” for the last mined block or “pending”, “earliest” for not yet mined transactions.
+address: string or list of strings, each 20 Bytes - (optional) Contract address or a list of addresses from which logs should originate.
+topics: list of 32 byte strings or null - (optional) Array of topics that should be used for filtering. Topics are order-dependent. This parameter can also be a list of topic lists in which case filtering will match any of the provided topic arrays.
+See Filtering for more information about filtering.
+>>> web3.vns.filter('latest')
+Filter for 0xf53a6d1edaa1daee8491ef3cbce55a23
+>>> web3.vns.filter('pending')
+Filter for 0xb8ca832f6778f2699c4af5c2333edf4f
+
+
+4.2 Vns.getFilterChanges(self, filter_id)
+Delegates to vns_getFilterChanges RPC Method.
+Returns all new entries which occurred since the last call to this method for the given filter_id
+>>> filt = web3.vns.filter()
+>>> web3.vns.getFilterChanges(filt.filter_id)
+[]
+
+
+4.3 Vns.getFilterLogs(self, filter_id)
+Delegates to vns_getFilterLogs RPC Method.
+Returns all entries for the given filter_id
+>>> filt = web3.vns.filter({'address': web3.toChecksumAddress(web3.vns.coinbase)})
+>>> web3.vns.getFilterLogs(filt.filter_id)
+[]
+
+
+4.3 Vns.uninstallFilter(self, filter_id)
+Delegates to vns_uninstallFilter RPC Method.
+Uninstalls the filter specified by the given filter_id. Returns boolean as to whether the filter was successfully uninstalled.
+>>> filt = web3.vns.filter({'address': web3.toChecksumAddress(web3.vns.coinbase)})
+>>> web3.vns.uninstallFilter(filt.filter_id)
+True
+>>> web3.vns.uninstallFilter(filt.filter_id)
+False  # already uninstalled.
+
+
+4.3 Vns.getLogs(filter_params)
+This is the equivalent of: creating a new filter, running getFilterLogs(), and then uninstalling the filter. See filter() for details on allowed filter parameters.
+
+5. Contracts
+5.1 Vns.contract(address=None, contract_name=None, ContractFactoryClass=Contract, **contract_factory_kwargs)
+If address is provided, then this method will return an instance of the contract defined by abi. The address may be a hex string, or an ENS name like 'mycontract.vns'.
+from web3 import Web3
+
+w3 = Web3(...)
+
+contract = w3.vns.contract(address='0x000000000000000000000000000000000000dead', abi=...)
+
+# alternatively:
+contract = w3.vns.contract(address='mycontract.vns', abi=...)
+
+Note
+If you use an ENS name to initialize a contract, the contract will be looked up by name on each use. If the name could ever change maliciously, first Look up the address for an ENS name, and then create the contract with the hex address.
+If address is not provided, the newly created contract class will be returned. That class will then be initialized by supplying the address.
+from web3 import Web3
+
+w3 = Web3(...)
+
+Contract = w3.vns.contract(abi=...)
+
+# later, initialize contracts with the same metadata at different addresses:
+contract1 = Contract(address='0x000000000000000000000000000000000000dead')
+contract2 = Contract(address='mycontract.vns')
+
+contract_name will be used as the name of the contract class. If it is None then the name of the ContractFactoryClass will be used.
+ContractFactoryClass will be used as the base Contract class.
+The following arguments are accepted for contract class creation.
+abi
+asm
+ast
+bytecode
+bytecode_runtime
+clone_bin
+dev_doc
+interface
+metadata
+opcodes
+src_map
+src_map_runtime
+user_doc
+See Contracts for more information about how to use contracts.
+
+5.1 Vns.setContractFactory(contractFactoryClass)
+Modify the default contract factory from Contract to contractFactoryClass. Future calls to Vns.contract() will then default to contractFactoryClass.
+An example of an alternative Contract Factory is ConciseContract.
+
+六、Personal API
+1. classweb3.personal.Personal
+The web3.personal object exposes methods to interact with the RPC APIs under the personal_namespace.
+
+2. Properties
+The following properties are available on the web3.personal namespace.
+
+2.1 web3.personal.listAccounts
+Delegates to personal_listAccounts RPC Method
+Returns the list of known accounts.
+>>> web3.personal.listAccounts
+['0xE58Be001bc77E76547c93fC4e09E2AC89DcCAa6f']
+
+
+
+3. Methods
+The following methods are available on the web3.personal namespace.
+
+3.1 web3.personal.importRawKey(self, private_key, passphrase)
+Delegates to personal_importRawKey RPC Method
+Adds the given private_key to the node’s keychain, encrypted with the given passphrase. Returns the address of the imported account.
+>>> web3.personal.importRawKey(some_private_key, 'the-passphrase')
+'0xd3cda913deb6f67967b99d67acdfa1712c293601'
+
+
+3.2 web3.personal.newAccount(self, password)
+Delegates to personal_newAccount RPC Method
+Generates a new account in the node’s keychain encrypted with the given passphrase. Returns the address of the created account.
+>>> web3.personal.newAccount('the-passphrase')
+'0xd3cda913deb6f67967b99d67acdfa1712c293601'
+
+
+3.3 web3.personal.lockAccount(self, account)
+Delegates to personal_lockAccount RPC Method
+Locks the given account.
+>>> web3.personal.lockAccount('0xd3cda913deb6f67967b99d67acdfa1712c293601')
+
+
+3.4 web3.personal.unlockAccount(self, account, passphrase, duration=None)
+Delegates to personal_unlockAccount RPC Method
+Unlocks the given account for duration seconds. If duration is None then the account will remain unlocked indefinitely. Returns boolean as to whether the account was successfully unlocked.
+>>> web3.personal.unlockAccount('0xd3cda913deb6f67967b99d67acdfa1712c293601', 'wrong-passphrase')
+False
+>>> web3.personal.unlockAccount('0xd3cda913deb6f67967b99d67acdfa1712c293601', 'the-passphrase')
+True
+
+
+3.5 web3.personal.sendTransaction(self, transaction, passphrase)
+Delegates to personal_sendTransaction RPC Method
+Sends the transaction.
+
+七、Net API
+1. classweb3.net.Net
+The web3.net object exposes methods to interact with the RPC APIs under the net_ namespace.
+
+2. Properties
+The following properties are available on the web3.net namespace.
+
+2.1 Net.chainId(self)
+This method is trivially implemented. It will always return None, which is a valid chainId to specify in the transaction.
+If you want the real chainId of your node, you must manually determine it for now.
+Note that your transactions (may be) replayable on forks of the network you intend, if Working with Local Private Keys and using a chainId of None.
+>>> web3.net.chainId
+None
+
+
+2.2 Net.version(self)
+Delegates to net_version RPC Method
+Returns the current network chainId/version.
+>>> web3.net.version
+1314595
+
+
+八、Version API
+1. classweb3.version.Version
+The web3.version object exposes methods to interact with the RPC APIs under the version_namespace.
+
+2. Properties
+The following properties are available on the web3.vns namespace.
+
+2.1 Version.api(self)
+Returns the current Web3 version.
+>>> web3.version.api
+"4.3.0"
+
+
+2.2 Version.node(self)
+Delegates to web3_clientVersion RPC Method
+Returns the current client version.
+>>> web3.version.node
+'Gvns/v2.0.0-unstable-4bdf4fb3/linux-amd64/go1.9.3'
+
+
+2.3 Version.network(self)
+Delegates to net_version RPC Method
+Returns the current network protocol version.
+>>> web3.version.network
+1314595
+
+
+2.4 Version.ethereum(self)
+Delegates to vns_protocolVersion RPC Method
+Returns the current ethereum protocol version.
+>>> web3.version.ethereum
+0x3f
+
